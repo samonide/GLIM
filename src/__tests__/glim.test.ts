@@ -115,6 +115,14 @@ describe('URL preset serialize/parse round-trip', () => {
 
     const legacyAnime = parsePresetFromSearch('?eyes=focused');
     expect(legacyAnime.eyes).toBe('anime');
+
+    const hexCurated = parsePresetFromSearch('?color=C4B2F7');
+    expect(hexCurated.color).toBe('#C4B2F7');
+    expect(hexCurated.colorName).toBe('Lavender');
+
+    const hexCuratedLower = parsePresetFromSearch('?color=%23c4b2f7');
+    expect(hexCuratedLower.color).toBe('#C4B2F7');
+    expect(hexCuratedLower.colorName).toBe('Lavender');
   });
 
   it('falls back safely on invalid query parameters', () => {

@@ -27,14 +27,16 @@ export const DEFAULT_COLOR = CURATED_COLORS[0];
 
 export function resolveColorParam(value: string | null): { hex: string; name: string } | null {
   if (!value) return null;
+  const trimmed = value.trim();
+  const normalizedHex = /^#?[0-9a-f]{6}$/i.test(trimmed)
+    ? `#${trimmed.replace(/^#/, '').toUpperCase()}`
+    : null;
+  const lower = trimmed.toLowerCase();
   const found = CURATED_COLORS.find(
-    (c) => c.id === value || c.hex.toLowerCase() === value.toLowerCase(),
+    (c) => c.id === lower || (normalizedHex !== null && c.hex.toUpperCase() === normalizedHex),
   );
   if (found) return { hex: found.hex, name: found.name };
-  if (/^#?[0-9a-f]{6}$/i.test(value)) {
-    const hex = value.startsWith('#') ? value.toUpperCase() : `#${value.toUpperCase()}`;
-    return { hex, name: 'Custom' };
-  }
+  if (normalizedHex) return { hex: normalizedHex, name: 'Custom' };
   return null;
 }
 

@@ -2,6 +2,11 @@
 
 Living plushie AI mascot studio built with pure SVG, Vite, React 19, and TypeScript. Zero glossy plastic 3D shine, zero WebGL, zero heavy UI libraries, zero external assets.
 
+## Live
+
+- **GitHub Pages:** https://samonide.github.io/GLIM/
+- **Cloudflare Pages mirror:** https://glim-w4s.pages.dev/
+
 ## Features
 
 - **Soft matte velvet plush shader:** Subtle vertical matte gradient, warm tinted `2.8px` rounded outlines, cream belly & inner-ear patches, dreamy radial blush, and cream Susuwatari eye halos on dark tones (`Sumi Ink`, `Espresso`).
