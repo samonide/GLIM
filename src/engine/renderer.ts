@@ -380,7 +380,7 @@ export function buildHeroRig(heroSvg: SVGSVGElement): HeroRig {
       g, creamHalo, gazeG,
       beadG, beadOval, beadShine1, beadShine2,
       starryG, starBase, starShape,
-      animeG, animeBase, animeIris, animePupil,
+      animeG, animeBase, animeIris,
       oEye, lidTop, happyArc, laughArc, errorX, sleepyArc, cx, cy,
     };
   };
