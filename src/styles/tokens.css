@@ -1,0 +1,87 @@
+/* ============================================================
+   GLIM STUDIO DESIGN TOKENS — Bloub Restraint x Plushie Craft (V3)
+   ============================================================ */
+:root {
+  --studio-bg: #FAF8F3;
+  --studio-dot: rgba(27, 26, 24, 0.048);
+  --surface: #F3F0E7;
+  --surface-elevated: #FFFFFF;
+  --surface-hover: #EAE5D9;
+  --surface-code: #EFECE3;
+
+  --ink: #1B1A18;
+  --ink-muted: #5B574F;
+  --ink-subtle: #78736A;
+  --ink-inverse: #FAF8F3;
+
+  --border: rgba(27, 26, 24, 0.095);
+  --border-strong: rgba(27, 26, 24, 0.24);
+  --shadow-rail: 0 12px 32px -12px rgba(27, 26, 24, 0.12), 0 1px 4px rgba(27, 26, 24, 0.05);
+  --shadow-panel: 0 20px 50px -18px rgba(27, 26, 24, 0.16), 0 2px 8px rgba(27, 26, 24, 0.05);
+
+  --accent: #D6422C;
+  --accent-soft: rgba(214, 66, 44, 0.14);
+  --live-green: #248454;
+
+  --font-sans: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-pill: 999px;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-theme="dark"] {
+  --studio-bg: #141416;
+  --studio-dot: rgba(250, 248, 243, 0.05);
+  --surface: #1C1C20;
+  --surface-elevated: #242429;
+  --surface-hover: #2C2C33;
+  --surface-code: #18181B;
+
+  --ink: #F5F2EB;
+  --ink-muted: #ABA7A0;
+  --ink-subtle: #8C8881;
+  --ink-inverse: #141416;
+
+  --border: rgba(250, 248, 243, 0.095);
+  --border-strong: rgba(250, 248, 243, 0.24);
+  --shadow-rail: 0 14px 36px -10px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.3);
+  --shadow-panel: 0 24px 60px -12px rgba(0, 0, 0, 0.65), 0 4px 14px rgba(0, 0, 0, 0.35);
+  --live-green: #5ED49C;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+::selection { background: var(--accent-soft); color: var(--ink); }
+
+html, body {
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+  background: var(--studio-bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  transition: background-color 240ms var(--ease-out), color 240ms var(--ease-out);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+button {
+  font-family: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+button:focus-visible,
+[tabindex]:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
