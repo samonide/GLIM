@@ -2,6 +2,8 @@
 
 Make a small animated character for your AI: flat shapes, two expressive eyes and pink cheeks. Built with SVG, React 19 and TypeScript, with no WebGL and no UI library.
 
+![Glim characters: Soot Puff, Bunny, Starlet, Ghostie, Kitty and Cloudlet](public/og-image.png)
+
 ## Live
 
 - **GitHub Pages:** https://samonide.github.io/GLIM/
@@ -33,7 +35,21 @@ npm test
 npm run build
 ```
 
-## Deploy (Cloudflare Pages / Vercel)
+## How it works
 
-- **Build Command:** `npm run build`
-- **Output Directory:** `dist`
+| File | What it does |
+| --- | --- |
+| `src/engine/shapes.ts` | The 8 outlines, and where a face and charm sit on each |
+| `src/engine/moods.ts` | The 16 moods, as numbers that can glide into each other |
+| `src/engine/face.ts` | Places the eyes and cheeks on the ball |
+| `src/engine/portrait.ts` | Draws a still glim, used by the previews and every export |
+| `src/engine/stage.ts` | Draws the living one: morphing, blinking, following the cursor |
+| `src/export/exporters.ts` | Share links, PNG, SVG and React output |
+
+To add a shape, give it one closed path made of absolute `M`, `L`, `Q`, `C` and `Z` commands. Morphing, previews and exports then work without extra code.
+
+## Deploy
+
+Every push to `main` deploys to GitHub Pages through `.github/workflows/deploy-pages.yml`.
+
+For another static host, such as Cloudflare Pages or Vercel, build with `npm run build` and serve `dist`.
