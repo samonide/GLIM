@@ -5,22 +5,22 @@ export interface StudioColor {
 }
 
 export const CURATED_COLORS: readonly StudioColor[] = [
-  { id: 'sumi', name: 'Sumi Ink', hex: '#2B2930' },
-  { id: 'cream', name: 'Cloud Cream', hex: '#F5EFE4' },
-  { id: 'pebble', name: 'Warm Pebble', hex: '#C4B9AA' },
-  { id: 'espresso', name: 'Espresso', hex: '#634A3C' },
-  { id: 'coral', name: 'Signal Coral', hex: '#F17865' },
-  { id: 'tangerine', name: 'Tangerine', hex: '#F7A45C' },
-  { id: 'yolk', name: 'Butter Yolk', hex: '#F8D66D' },
-  { id: 'crimson', name: 'Crimson', hex: '#D85768' },
-  { id: 'matcha', name: 'Matcha', hex: '#8BB583' },
-  { id: 'mint', name: 'Mint Soda', hex: '#7FD4BC' },
-  { id: 'sky', name: 'Sky Cerulean', hex: '#82B9F6' },
-  { id: 'cobalt', name: 'Cobalt', hex: '#4E70BA' },
-  { id: 'periwinkle', name: 'Periwinkle', hex: '#9290EA' },
-  { id: 'sakura', name: 'Sakura Pink', hex: '#F7A8C2' },
-  { id: 'plum', name: 'Berry Plum', hex: '#A8628E' },
-  { id: 'lavender', name: 'Lavender', hex: '#C4B2F7' },
+  { id: 'sumi', name: 'Ink', hex: '#17161A' },
+  { id: 'cream', name: 'Cream', hex: '#F3E3C8' },
+  { id: 'pebble', name: 'Pebble', hex: '#B9AEA2' },
+  { id: 'espresso', name: 'Espresso', hex: '#5B4034' },
+  { id: 'coral', name: 'Coral', hex: '#FF6F5E' },
+  { id: 'tangerine', name: 'Tangerine', hex: '#FF9A3D' },
+  { id: 'yolk', name: 'Butter', hex: '#FFD04A' },
+  { id: 'crimson', name: 'Crimson', hex: '#D93A54' },
+  { id: 'matcha', name: 'Matcha', hex: '#7DB36B' },
+  { id: 'mint', name: 'Mint', hex: '#4FCFB0' },
+  { id: 'sky', name: 'Sky', hex: '#5AAEFF' },
+  { id: 'cobalt', name: 'Cobalt', hex: '#3563D9' },
+  { id: 'periwinkle', name: 'Periwinkle', hex: '#7F7BF2' },
+  { id: 'sakura', name: 'Sakura', hex: '#FF94B8' },
+  { id: 'plum', name: 'Plum', hex: '#9A4A83' },
+  { id: 'lavender', name: 'Lavender', hex: '#B9A2FA' },
 ];
 
 export const DEFAULT_COLOR = CURATED_COLORS[0];

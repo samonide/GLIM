@@ -1,6 +1,8 @@
-# GLIM Studio (V3 Plushie Edition)
+# Glim
 
-Living plushie AI mascot studio built with pure SVG, Vite, React 19, and TypeScript. Zero glossy plastic 3D shine, zero WebGL, zero heavy UI libraries, zero external assets.
+Make a small animated character for your AI: flat shapes, two expressive eyes and pink cheeks. Built with SVG, React 19 and TypeScript, with no WebGL and no UI library.
+
+![Glim characters: Soot Puff, Bunny, Starlet, Ghostie, Kitty and Cloudlet](public/og-image.png)
 
 ## Live
 
@@ -9,13 +11,14 @@ Living plushie AI mascot studio built with pure SVG, Vite, React 19, and TypeScr
 
 ## Features
 
-- **Soft matte velvet plush shader:** Subtle vertical matte gradient, warm tinted `2.8px` rounded outlines, cream belly & inner-ear patches, dreamy radial blush, and cream Susuwatari eye halos on dark tones (`Sumi Ink`, `Espresso`).
-- **8 huggable plushie silhouettes:** Soot Puff, Kitty, Ghostie, Pocket Bot, Cloudlet, Bunny (upright + floppy bent ear), Mochi, and Starlet.
-- **16 plush fleece colors + custom hex picker** with automatic outline/eye/ink contrast.
-- **16 expressive AI moods:** Brow-free innocent defaults, delicate brows only on `Curious`/`Thinking`/`Suspicious`/`Confused`/`Sad`/`Proud` (lifted clear of Glasses), plus `Error` click-to-comfort recovery to `Happy` + heart pop.
-- **8 cozy felt charms & 4 kawaii eye styles:** Sprout, Headphones, Glasses, Halo, Antenna, Crown, Bow, None; Plush Bead, Starry Sparkle, Happy Arcs, Big Anime Gloss.
-- **Tactile interactivity:** Cursor gaze tracking, natural double-blinking, elastic plush drag (`Math.tanh` squish) + spring return, click-to-boop squash-and-stretch, Randomize (`R`), Dark Studio (`D`), live `32px`/`20px` chat preview, optional Web Audio micro-sounds, optional live Mic (`AnalyserNode`) reactivity with graceful fallback, URL preset sync + Copy Share Link, and `prefers-reduced-motion` support.
-- **Standalone exports:** Live vector SVG download, 2× `1024×1024` PNG download (Transparent or Studio Backdrop), and zero-dependency React (`Glim.tsx`) and Vanilla SVG snippets.
+- **8 shapes** that morph into each other: Soot Puff, Kitty, Ghostie, Pocket Bot, Cloudlet, Bunny, Mochi and Starlet.
+- **16 moods** made only from where the eyes sit, how they tilt and how big they are. The face slides around as if on a ball.
+- **16 colors** plus your own. A color that would vanish into the page swaps to one you can see.
+- **8 charms and 4 eye styles.**
+- **It reacts:** eyes follow the cursor, it blinks, you can drag to squish or click to boop, and it moves to your voice with the mic on. Comfort it when it's in the Error mood.
+- **Export** as a 1024px PNG (transparent or solid), SVG, or a React component that depends only on React.
+- **Share** by link; every choice is in the URL.
+- Shortcuts: `R` randomizes, `D` switches theme. Respects reduced motion.
 
 ## Development
 
@@ -32,7 +35,21 @@ npm test
 npm run build
 ```
 
-## Deploy (Cloudflare Pages / Vercel)
+## How it works
 
-- **Build Command:** `npm run build`
-- **Output Directory:** `dist`
+| File | What it does |
+| --- | --- |
+| `src/engine/shapes.ts` | The 8 outlines, and where a face and charm sit on each |
+| `src/engine/moods.ts` | The 16 moods, as numbers that can glide into each other |
+| `src/engine/face.ts` | Places the eyes and cheeks on the ball |
+| `src/engine/portrait.ts` | Draws a still glim, used by the previews and every export |
+| `src/engine/stage.ts` | Draws the living one: morphing, blinking, following the cursor |
+| `src/export/exporters.ts` | Share links, PNG, SVG and React output |
+
+To add a shape, give it one closed path made of absolute `M`, `L`, `Q`, `C` and `Z` commands. Morphing, previews and exports then work without extra code.
+
+## Deploy
+
+Every push to `main` deploys to GitHub Pages through `.github/workflows/deploy-pages.yml`.
+
+For another static host, such as Cloudflare Pages or Vercel, build with `npm run build` and serve `dist`.

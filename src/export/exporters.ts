@@ -5,14 +5,23 @@ import {
   type CharmKey,
   type EyeStyleKey,
 } from '../engine/charms';
-import { CAT_SMILE_PATH, MOODS, SWEET_SMILE_PATH, type MoodKey } from '../engine/moods';
+import { PAGE_BG } from '../engine/color';
+import { getMood, MOODS, type MoodKey } from '../engine/moods';
 import { DEFAULT_COLOR, encodeColorParam, resolveColorParam } from '../engine/palettes';
-import type { GlimPreset, ThemeMode } from '../engine/renderer';
-import { computePlushShader } from '../engine/shader';
+import {
+  portraitMarkup,
+  portraitParts,
+  VIEW,
+  VIEW_BOX,
+  type GlimLook,
+  type GlimPreset,
+} from '../engine/portrait';
 import { SHAPES, type ShapeKey } from '../engine/shapes';
 
-export type PngBgMode = 'transparent' | 'studio';
-export type CodeLang = 'react' | 'vanilla';
+export type PngBackground = 'transparent' | 'page';
+export type CodeLang = 'react' | 'svg';
+
+const PNG_SIZE = 1024;
 
 export function getDefaultPreset(): GlimPreset {
   return {
@@ -79,157 +88,89 @@ export function serializePresetToSearch(preset: GlimPreset): string {
   return `?${params.toString()}`;
 }
 
-export function buildReactGlimSnippet(
-  preset: Pick<GlimPreset, 'shape' | 'color' | 'mood' | 'theme'>,
-): string {
-  const spec = SHAPES[preset.shape];
-  const sh = computePlushShader(preset.color, Boolean(spec.bmoScreen), preset.theme === 'dark');
-  const fx = spec.faceXScale || 1.0;
-  const smileD = spec.defaultSmile === 'cat' ? CAT_SMILE_PATH : SWEET_SMILE_PATH;
-  const haloMarkup = sh.useCreamEyeHalo
-    ? `\n          <ellipse cx="103" cy="152" rx="13.2" ry="14" fill="#FFFDF7" />\n          <ellipse cx="177" cy="152" rx="13.2" ry="14" fill="#FFFDF7" />`
-    : '';
-  const bellyMarkup = spec.belly
-    ? `\n        <ellipse cx="${spec.belly.cx}" cy="${spec.belly.cy}" rx="${spec.belly.rx}" ry="${spec.belly.ry}" fill="${sh.bellyPatch}" opacity="0.86" />`
-    : '';
-
-  return `// Standalone zero-dependency React <Glim /> plushie component (V3)
-import { useEffect, useId, useState } from "react";
-
-export interface GlimProps {
-  size?: number;
-  mood?: "idle" | "happy" | "thinking" | "speaking" | "error";
-  className?: string;
+function describe(look: GlimLook): string {
+  return `Glim, ${SHAPES[look.shape].name}, ${getMood(look.mood).name.toLowerCase()}`;
 }
 
-export function Glim({ size = 140, mood = "${preset.mood}", className = "" }: GlimProps) {
-  const uid = useId().replace(/:/g, "");
-  const [gaze, setGaze] = useState({ x: 0, y: 0 });
-  const [blink, setBlink] = useState(false);
+const breakTags = (markup: string, indent: string): string => markup.replace(/></g, `>\n${indent}<`);
 
-  useEffect(() => {
-    const onMove = (e: PointerEvent) => {
-      setGaze({
-        x: Math.max(-1, Math.min(1, (e.clientX / window.innerWidth) * 2 - 1)) * 5,
-        y: Math.max(-1, Math.min(1, (e.clientY / window.innerHeight) * 2 - 1)) * 4
-      });
-    };
-    window.addEventListener("pointermove", onMove);
-    const id = window.setInterval(() => {
-      setBlink(true);
-      setTimeout(() => setBlink(false), 130);
-    }, 3600);
-    return () => { window.removeEventListener("pointermove", onMove); clearInterval(id); };
-  }, []);
-
-  return (
-    <svg width={size} height={size} viewBox="0 0 280 280" className={className} role="img" aria-label={\`GLIM (${spec.name}, \${mood})\`}>
-      <defs>
-        <linearGradient id={\`p-\${uid}\`} x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stopColor="${sh.top}" />
-          <stop offset="62%" stopColor="${sh.mid}" />
-          <stop offset="100%" stopColor="${sh.bot}" />
-        </linearGradient>
-        <radialGradient id={\`bl-\${uid}\`} cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="${sh.blush}" stopOpacity="0.78" />
-          <stop offset="100%" stopColor="${sh.blush}" stopOpacity="0" />
-        </radialGradient>
-        <clipPath id={\`c-\${uid}\`}><path d="${spec.path}" /></clipPath>
-      </defs>
-      <path d="${spec.path}" fill={\`url(#p-\${uid})\`} stroke="${sh.outline}" strokeWidth="2.8" strokeLinejoin="round" />
-      <g clipPath={\`url(#c-\${uid})\`}>${bellyMarkup}
-      </g>
-      <path d="${spec.path}" fill="none" stroke="${sh.outline}" strokeWidth="2.8" strokeLinejoin="round" />
-      <g transform="translate(140, ${152 + spec.faceY}) scale(${fx}, 1) translate(-140, -152)">
-        <ellipse cx="84" cy="166" rx="17.5" ry="9.8" fill={\`url(#bl-\${uid})\`} opacity="0.74" />
-        <ellipse cx="196" cy="166" rx="17.5" ry="9.8" fill={\`url(#bl-\${uid})\`} opacity="0.74" />${haloMarkup}
-        <g transform={\`translate(\${gaze.x.toFixed(1)}, \${gaze.y.toFixed(1)})\`}>
-          <ellipse cx="103" cy="152" rx="9.6" ry={blink ? 1.5 : 10.8} fill="${sh.eyeBead}" />
-          <ellipse cx="177" cy="152" rx="9.6" ry={blink ? 1.5 : 10.8} fill="${sh.eyeBead}" />
-          {!blink && (
-            <>
-              <ellipse cx="99.9" cy="148.5" rx="3.4" ry="2.9" transform="rotate(-20 99.9 148.5)" fill="#FFF" />
-              <circle cx="105.8" cy="155.6" r="1.25" fill="#FFF" opacity="0.78" />
-              <ellipse cx="173.9" cy="148.5" rx="3.4" ry="2.9" transform="rotate(-20 173.9 148.5)" fill="#FFF" />
-              <circle cx="179.8" cy="155.6" r="1.25" fill="#FFF" opacity="0.78" />
-            </>
-          )}
-        </g>
-        <path d="${smileD}" fill="none" stroke="${sh.ink}" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-      </g>
-    </svg>
+const toJsx = (markup: string, indent: string): string =>
+  breakTags(
+    markup.replace(/\b(stroke-[a-z]+)=/g, (_, name: string) => `${name.replace(/-(\w)/g, (__, c: string) => c.toUpperCase())}=`),
+    indent,
   );
-}`;
-}
 
-export function buildVanillaGlimSvgSnippet(
-  preset: Pick<GlimPreset, 'shape' | 'color' | 'mood' | 'theme'>,
-): string {
-  const spec = SHAPES[preset.shape];
-  const sh = computePlushShader(preset.color, Boolean(spec.bmoScreen), preset.theme === 'dark');
-  const fx = spec.faceXScale || 1.0;
-  const smileD = spec.defaultSmile === 'cat' ? CAT_SMILE_PATH : SWEET_SMILE_PATH;
-  const haloMarkup = sh.useCreamEyeHalo
-    ? `\n    <ellipse cx="103" cy="152" rx="13.2" ry="14" fill="#FFFDF7" />\n    <ellipse cx="177" cy="152" rx="13.2" ry="14" fill="#FFFDF7" />`
-    : '';
-  const bellyMarkup = spec.belly
-    ? `\n    <ellipse cx="${spec.belly.cx}" cy="${spec.belly.cy}" rx="${spec.belly.rx}" ry="${spec.belly.ry}" fill="${sh.bellyPatch}" opacity="0.86" />`
-    : '';
-
-  return `<!-- Standalone zero-dependency GLIM plushie SVG (${spec.name} · ${preset.mood}) -->
-<svg width="280" height="280" viewBox="0 0 280 280" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="GLIM (${spec.name}, ${preset.mood})">
-  <defs>
-    <linearGradient id="glim-p" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="${sh.top}" />
-      <stop offset="62%" stop-color="${sh.mid}" />
-      <stop offset="100%" stop-color="${sh.bot}" />
-    </linearGradient>
-    <radialGradient id="glim-bl" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="${sh.blush}" stop-opacity="0.78" />
-      <stop offset="100%" stop-color="${sh.blush}" stop-opacity="0" />
-    </radialGradient>
-    <clipPath id="glim-c"><path d="${spec.path}" /></clipPath>
-  </defs>
-  <path d="${spec.path}" fill="url(#glim-p)" stroke="${sh.outline}" stroke-width="2.8" stroke-linejoin="round" />
-  <g clip-path="url(#glim-c)">${bellyMarkup}
-  </g>
-  <path d="${spec.path}" fill="none" stroke="${sh.outline}" stroke-width="2.8" stroke-linejoin="round" />
-  <g transform="translate(140, ${152 + spec.faceY}) scale(${fx}, 1) translate(-140, -152)">
-    <ellipse cx="84" cy="166" rx="17.5" ry="9.8" fill="url(#glim-bl)" opacity="0.74" />
-    <ellipse cx="196" cy="166" rx="17.5" ry="9.8" fill="url(#glim-bl)" opacity="0.74" />${haloMarkup}
-    <ellipse cx="103" cy="152" rx="9.6" ry="10.8" fill="${sh.eyeBead}" />
-    <ellipse cx="177" cy="152" rx="9.6" ry="10.8" fill="${sh.eyeBead}" />
-    <ellipse cx="99.9" cy="148.5" rx="3.4" ry="2.9" transform="rotate(-20 99.9 148.5)" fill="#FFF" />
-    <circle cx="105.8" cy="155.6" r="1.25" fill="#FFF" opacity="0.78" />
-    <ellipse cx="173.9" cy="148.5" rx="3.4" ry="2.9" transform="rotate(-20 173.9 148.5)" fill="#FFF" />
-    <circle cx="179.8" cy="155.6" r="1.25" fill="#FFF" opacity="0.78" />
-    <path d="${smileD}" fill="none" stroke="${sh.ink}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
-  </g>
+export function buildSvgSnippet(look: GlimLook, background: PngBackground = 'transparent'): string {
+  const backdrop =
+    background === 'page'
+      ? `<rect x="${VIEW.x}" y="${VIEW.y}" width="${VIEW.size}" height="${VIEW.size}" fill="${PAGE_BG[look.theme]}" />`
+      : '';
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="${VIEW_BOX}" role="img" aria-label="${describe(look)}">
+  ${breakTags(backdrop + portraitMarkup(look), '  ')}
 </svg>`;
 }
 
-export function serializeCleanSvg(
-  heroSvg: SVGSVGElement,
-  theme: ThemeMode,
-  includeBackdrop = false,
-): string {
-  const clone = heroSvg.cloneNode(true) as SVGSVGElement;
-  clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-  clone.setAttribute('width', '560');
-  clone.setAttribute('height', '560');
-  const inkSubtle = theme === 'dark' ? '#8C8881' : '#78736A';
-  const inkMuted = theme === 'dark' ? '#ABA7A0' : '#5B574F';
-  const surfElev = theme === 'dark' ? '#242429' : '#FFFFFF';
-  let xml = new XMLSerializer()
-    .serializeToString(clone)
-    .replace(/var\(--ink-subtle\)/g, inkSubtle)
-    .replace(/var\(--ink-muted\)/g, inkMuted)
-    .replace(/var\(--surface-elevated\)/g, surfElev);
-  if (includeBackdrop) {
-    const bgHex = theme === 'dark' ? '#141416' : '#FAF8F3';
-    xml = xml.replace(/(<svg[^>]*>)/, `$1<rect width="280" height="280" rx="28" fill="${bgHex}"/>`);
-  }
-  return '<?xml version="1.0" encoding="UTF-8"?>\n' + xml;
+export function buildReactSnippet(look: GlimLook): string {
+  const { body, cheeks, eyes, charm } = portraitParts(look);
+  // Glasses belong to the face, so they follow the cursor with it; other charms stay put.
+  const onFace = look.charm === 'glasses' ? `\n        ${toJsx(charm, '        ')}` : '';
+  const onBody = charm && !onFace ? `\n      ${toJsx(charm, '      ')}` : '';
+  const eye = (markup: string) => `<g style={lid}>${toJsx(markup, '')}</g>`;
+
+  return `import { useEffect, useState } from "react";
+
+export interface GlimProps {
+  size?: number;
+  className?: string;
+}
+
+/** ${describe(look)}. Follows the cursor and blinks. */
+export function Glim({ size = 140, className }: GlimProps) {
+  const [gaze, setGaze] = useState({ x: 0, y: 0 });
+  const [shut, setShut] = useState(false);
+
+  useEffect(() => {
+    const onMove = (e: PointerEvent) =>
+      setGaze({
+        x: ((e.clientX / window.innerWidth) * 2 - 1) * 9,
+        y: ((e.clientY / window.innerHeight) * 2 - 1) * 6,
+      });
+    let reopen: number | undefined;
+    const blink = window.setInterval(() => {
+      setShut(true);
+      reopen = window.setTimeout(() => setShut(false), 120);
+    }, 3600);
+    window.addEventListener("pointermove", onMove);
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      window.clearInterval(blink);
+      window.clearTimeout(reopen);
+    };
+  }, []);
+
+  const lid = {
+    transform: \`scaleY(\${shut ? 0.1 : 1})\`,
+    transformBox: "fill-box",
+    transformOrigin: "center",
+    transition: "transform 90ms",
+  } as const;
+
+  return (
+    <svg width={size} height={size} viewBox="${VIEW_BOX}" className={className} role="img" aria-label="${describe(look)}">
+      ${toJsx(body, '      ')}
+      <g style={{ transform: \`translate(\${gaze.x}px, \${gaze.y}px)\`, transition: "transform 160ms ease-out" }}>
+        ${toJsx(cheeks, '        ')}
+        ${eye(eyes[0])}
+        ${eye(eyes[1])}${onFace}
+      </g>${onBody}
+    </svg>
+  );
+}
+`;
+}
+
+export function buildSnippet(lang: CodeLang, look: GlimLook): string {
+  return lang === 'react' ? buildReactSnippet(look) : buildSvgSnippet(look);
 }
 
 function triggerDownload(blob: Blob, name: string): void {
@@ -243,53 +184,32 @@ function triggerDownload(blob: Blob, name: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function downloadSVG(
-  heroSvg: SVGSVGElement,
-  preset: Pick<GlimPreset, 'shape' | 'mood' | 'theme'>,
-): void {
-  const xml = serializeCleanSvg(heroSvg, preset.theme, false);
-  triggerDownload(
-    new Blob([xml], { type: 'image/svg+xml;charset=utf-8' }),
-    `glim-${preset.shape}-${preset.mood}.svg`,
-  );
+const fileName = (look: GlimLook, ext: string) => `glim-${look.shape}-${look.mood}.${ext}`;
+
+const svgBlob = (markup: string) => new Blob([markup], { type: 'image/svg+xml;charset=utf-8' });
+
+export function downloadSvg(look: GlimLook): void {
+  triggerDownload(svgBlob(buildSvgSnippet(look)), fileName(look, 'svg'));
 }
 
-export function downloadPNG2x(
-  heroSvg: SVGSVGElement,
-  preset: Pick<GlimPreset, 'shape' | 'mood' | 'theme'>,
-  bgMode: PngBgMode,
-  onDone: (ok: boolean) => void,
-): void {
-  const xml = serializeCleanSvg(heroSvg, preset.theme, bgMode === 'studio');
-  const url = URL.createObjectURL(new Blob([xml], { type: 'image/svg+xml;charset=utf-8' }));
-  const img = new Image();
-  img.onload = () => {
+export async function downloadPng(look: GlimLook, background: PngBackground): Promise<void> {
+  const url = URL.createObjectURL(svgBlob(buildSvgSnippet(look, background)));
+  try {
+    const img = new Image(PNG_SIZE, PNG_SIZE);
+    img.src = url;
+    await img.decode();
     const canvas = document.createElement('canvas');
-    canvas.width = 1024;
-    canvas.height = 1024;
+    canvas.width = PNG_SIZE;
+    canvas.height = PNG_SIZE;
     const ctx = canvas.getContext('2d');
-    if (!ctx) {
-      URL.revokeObjectURL(url);
-      onDone(false);
-      return;
-    }
-    ctx.clearRect(0, 0, 1024, 1024);
-    ctx.drawImage(img, 0, 0, 1024, 1024);
+    if (!ctx) throw new Error('Canvas is unavailable');
+    ctx.drawImage(img, 0, 0, PNG_SIZE, PNG_SIZE);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+    if (!blob) throw new Error('PNG encoding failed');
+    triggerDownload(blob, fileName(look, 'png'));
+  } finally {
     URL.revokeObjectURL(url);
-    canvas.toBlob((blob) => {
-      if (blob) {
-        triggerDownload(blob, `glim-${preset.shape}-${preset.mood}@2x.png`);
-        onDone(true);
-      } else {
-        onDone(false);
-      }
-    }, 'image/png');
-  };
-  img.onerror = () => {
-    URL.revokeObjectURL(url);
-    onDone(false);
-  };
-  img.src = url;
+  }
 }
 
 export async function copyText(str: string): Promise<void> {

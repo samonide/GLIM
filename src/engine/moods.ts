@@ -16,29 +16,52 @@ export type MoodKey =
   | 'error'
   | 'sleepy';
 
+/** Numbers only, so any mood can glide into any other. */
+export interface Pose {
+  /** Where the face points on the ball, -1 to 1 on each axis. */
+  readonly gx: number;
+  readonly gy: number;
+  readonly eyeW: number;
+  readonly eyeH: number;
+  /** Rotation shared by both eyes, in degrees. */
+  readonly lean: number;
+  /** Mirrored rotation; positive droops the outer corners. */
+  readonly droop: number;
+  /** Height of the right eye relative to the left. */
+  readonly rightEye: number;
+  readonly cheek: number;
+}
+
+export type Glyph = 'open' | 'spark' | 'up' | 'down' | 'cross';
+
 export interface MoodSpec {
   readonly id: MoodKey;
   readonly name: string;
-  readonly chat: string;
+  readonly pose: Pose;
+  /** Set when the mood dictates the eyes, whatever eye style is chosen. */
+  readonly glyph?: Glyph;
 }
 
+const REST: Pose = { gx: 0, gy: 0, eyeW: 17, eyeH: 34, lean: 0, droop: 0, rightEye: 1, cheek: 1 };
+const pose = (changes: Partial<Pose>): Pose => ({ ...REST, ...changes });
+
 export const MOODS: readonly MoodSpec[] = [
-  { id: 'idle', name: 'Idle', chat: 'All ears! What are we building today?' },
-  { id: 'happy', name: 'Happy', chat: 'Yay! Every single check passed cleanly!' },
-  { id: 'excited', name: 'Excited', chat: 'Ooh, this layout is going to look so cozy!' },
-  { id: 'laughing', name: 'Laughing', chat: 'Hehe, okay that squish bounce was too good.' },
-  { id: 'curious', name: 'Curious', chat: 'Ooh — have you tried Cloudlet with the Bow?' },
-  { id: 'thinking', name: 'Thinking', chat: 'Thinking softly through the next step...' },
-  { id: 'speaking', name: 'Speaking', chat: 'Try turning on Mic mode and saying hi to me!' },
-  { id: 'listening', name: 'Listening', chat: 'Listening closely. Tell me what feels off.' },
-  { id: 'surprised', name: 'Surprised', chat: 'Whoa! That built in 180 milliseconds!' },
-  { id: 'shy', name: 'Shy', chat: 'Oh... you really want to squeeze me?' },
-  { id: 'proud', name: 'Proud', chat: 'Soft, readable, and crisp at 20px and 320px.' },
-  { id: 'suspicious', name: 'Suspicious', chat: 'Hold on... did someone sneak in plastic gloss?' },
-  { id: 'confused', name: 'Confused', chat: 'Wait, why did line 42 return undefined again?' },
-  { id: 'sad', name: 'Sad', chat: 'Aw, the build timed out... we can fix it though.' },
-  { id: 'error', name: 'Error', chat: 'Whoa, dizzy! Click me for a comfort boop.' },
-  { id: 'sleepy', name: 'Sleepy', chat: 'zZz... napping softly on the studio desk...' },
+  { id: 'idle', name: 'Idle', pose: pose({ gx: 0.3, gy: -0.3, lean: -14 }) },
+  { id: 'happy', name: 'Happy', pose: pose({ gy: -0.12 }), glyph: 'up' },
+  { id: 'excited', name: 'Excited', pose: pose({ gy: 0.02, eyeW: 27, eyeH: 36 }) },
+  { id: 'laughing', name: 'Laughing', pose: pose({ gx: -0.1, gy: -0.3, lean: -8, cheek: 1.15 }), glyph: 'up' },
+  { id: 'curious', name: 'Curious', pose: pose({ gx: 0.38, gy: 0.05, eyeW: 18, eyeH: 32, lean: 12, rightEye: 0.72 }) },
+  { id: 'thinking', name: 'Thinking', pose: pose({ gx: 0.42, gy: -0.5, eyeW: 15, eyeH: 27, lean: 8 }) },
+  { id: 'speaking', name: 'Speaking', pose: pose({ gx: -0.18, eyeH: 31 }) },
+  { id: 'listening', name: 'Listening', pose: pose({ gx: -0.42, gy: -0.08, lean: -9 }) },
+  { id: 'surprised', name: 'Surprised', pose: pose({ gy: -0.08, eyeW: 33, eyeH: 35 }) },
+  { id: 'shy', name: 'Shy', pose: pose({ gx: -0.36, gy: 0.24, eyeW: 14, eyeH: 23, lean: 10, cheek: 1.3 }) },
+  { id: 'proud', name: 'Proud', pose: pose({ gy: -0.45 }), glyph: 'down' },
+  { id: 'suspicious', name: 'Suspicious', pose: pose({ gx: 0.25, eyeW: 25, eyeH: 9 }), glyph: 'open' },
+  { id: 'confused', name: 'Confused', pose: pose({ gx: -0.15, gy: -0.05, eyeH: 32, lean: -16, rightEye: 0.5 }) },
+  { id: 'sad', name: 'Sad', pose: pose({ gy: 0.26, eyeW: 16, eyeH: 29, droop: 24, cheek: 0.85 }) },
+  { id: 'error', name: 'Error', pose: pose({}), glyph: 'cross' },
+  { id: 'sleepy', name: 'Sleepy', pose: pose({ gy: 0.24 }), glyph: 'down' },
 ];
 
 export const PLEASANT_MOODS: readonly MoodKey[] = [
@@ -54,53 +77,6 @@ export const PLEASANT_MOODS: readonly MoodKey[] = [
   'laughing',
 ];
 
-export const BROW_MOODS: ReadonlySet<MoodKey> = new Set([
-  'curious',
-  'thinking',
-  'suspicious',
-  'confused',
-  'sad',
-  'proud',
-]);
-
-export const BROW_PATHS: Partial<Record<MoodKey, readonly [string, string]>> = {
-  curious: ['M 93 126 Q 103 120 113 126', 'M 167 132 Q 177 130 186 133'],
-  thinking: ['M 94 132 Q 103 130 112 133', 'M 167 125 Q 177 120 187 126'],
-  proud: ['M 94 130 Q 103 125 112 131', 'M 168 131 Q 177 125 186 130'],
-  suspicious: ['M 91 135 L 115 137', 'M 165 137 L 189 135'],
-  confused: ['M 94 128 L 112 134', 'M 167 126 Q 177 121 187 128'],
-  sad: ['M 94 134 Q 103 130 112 126', 'M 168 126 Q 177 130 186 134'],
-};
-
-export const CAT_SMILE_PATH = 'M 131 158 Q 135.5 163 140 158 Q 144.5 163 149 158';
-export const SWEET_SMILE_PATH = 'M 133 158 Q 140 164.5 147 158';
-
-export function getMouthLinePath(mood: MoodKey, defaultSmile: 'sweet' | 'cat'): string {
-  const idle = defaultSmile === 'cat' ? CAT_SMILE_PATH : SWEET_SMILE_PATH;
-  switch (mood) {
-    case 'idle':
-      return idle;
-    case 'curious':
-      return 'M 136.5 160 A 3.5 3.5 0 1 0 143.5 160 A 3.5 3.5 0 1 0 136.5 160';
-    case 'thinking':
-      return 'M 134 160 Q 137 157 140 160 Q 143 163 146 160';
-    case 'listening':
-      return SWEET_SMILE_PATH;
-    case 'shy':
-      return CAT_SMILE_PATH;
-    case 'proud':
-      return 'M 132 158 Q 140 164.5 149 156';
-    case 'suspicious':
-      return 'M 133 160 L 147 159';
-    case 'confused':
-      return 'M 133 161 Q 136.5 157 140 161 Q 143.5 164 147 159';
-    case 'sad':
-      return 'M 134 163 Q 140 157 146 163';
-    case 'error':
-      return 'M 132 161 Q 136 156 140 161 Q 144 165 148 161';
-    case 'sleepy':
-      return 'M 136.8 160 A 3.2 2.6 0 1 0 143.2 160 A 3.2 2.6 0 1 0 136.8 160';
-    default:
-      return SWEET_SMILE_PATH;
-  }
+export function getMood(id: MoodKey): MoodSpec {
+  return MOODS.find((m) => m.id === id) ?? MOODS[0];
 }
