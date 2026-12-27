@@ -1,356 +1,209 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { MicroAudio } from './audio/microAudio';
 import { MicReactive } from './audio/micReactive';
-import { ChatPreview } from './components/ChatPreview';
-import { GlimCanvas } from './components/GlimCanvas';
-import { StudioChrome, type PaneKey } from './components/StudioChrome';
-import { CHARMS, EYE_STYLES, type CharmKey, type EyeStyleKey } from './engine/charms';
-import { MOODS, PLEASANT_MOODS, type MoodKey } from './engine/moods';
+import { MicroAudio } from './audio/microAudio';
+import { Actions } from './components/Actions';
+import { CodeDialog } from './components/CodeDialog';
+import { micIcon, moonIcon, soundOffIcon, soundOnIcon, sunIcon } from './components/icons';
+import { Pickers, type PresetChange } from './components/Pickers';
+import { Stage } from './components/Stage';
+import { CHARMS, EYE_STYLES } from './engine/charms';
+import { PLEASANT_MOODS } from './engine/moods';
 import { CURATED_COLORS } from './engine/palettes';
-import type { GlimPreset, MiniRig, ThemeMode } from './engine/renderer';
-import { SHAPE_KEYS, SHAPES, type ShapeKey } from './engine/shapes';
+import type { GlimPreset } from './engine/portrait';
+import { SHAPE_KEYS } from './engine/shapes';
 import { createInitialPhysics, impulseSquash } from './engine/spring';
 import {
-  buildReactGlimSnippet,
-  buildVanillaGlimSvgSnippet,
   copyText,
-  downloadPNG2x,
-  downloadSVG,
+  downloadPng,
+  downloadSvg,
   parsePresetFromSearch,
-  serializeCleanSvg,
   serializePresetToSearch,
-  type CodeLang,
-  type PngBgMode,
+  type PngBackground,
 } from './export/exporters';
 
-interface GlimDebugAPI {
-  setShape: (id: ShapeKey, silent?: boolean) => void;
-  setColor: (hex: string, name?: string, silent?: boolean) => void;
-  setMood: (id: MoodKey, silent?: boolean) => void;
-  setCharm: (id: CharmKey, silent?: boolean) => void;
-  setEyes: (id: EyeStyleKey, silent?: boolean) => void;
-  setTheme: (theme: ThemeMode) => void;
-  openPane: (pane: PaneKey) => void;
-  randomizeAll: () => void;
-  serializeCleanSvg: (includeBackdrop?: boolean) => string;
-  getState: () => GlimPreset & {
-    shapeCount: number;
-    colorCount: number;
-    moodCount: number;
-    charmCount: number;
-    eyeCount: number;
-  };
-  getExportCode: () => string;
-}
+const TOAST_MS = 2000;
 
-declare global {
-  interface Window {
-    __GLIM__?: GlimDebugAPI;
-  }
+const pick = <T,>(items: readonly T[]): T => items[Math.floor(Math.random() * items.length)];
+
+function isTyping(el: Element | null): boolean {
+  return el instanceof HTMLInputElement && el.type !== 'radio';
 }
 
 export function App() {
-  const [preset, setPreset] = useState<GlimPreset>(() =>
-    parsePresetFromSearch(typeof window !== 'undefined' ? window.location.search : ''),
-  );
-  const [activePane, setActivePane] = useState<PaneKey>('mood');
-  const [panelOpen, setPanelOpen] = useState<boolean>(() =>
-    typeof window !== 'undefined' ? window.innerWidth > 767 : true,
-  );
-  const [micActive, setMicActive] = useState(false);
+  const [preset, setPreset] = useState<GlimPreset>(() => parsePresetFromSearch(window.location.search));
   const [soundOn, setSoundOn] = useState(false);
-  const [pngBg, setPngBg] = useState<PngBgMode>('transparent');
-  const [codeLang, setCodeLang] = useState<CodeLang>('react');
-  const [exportCode, setExportCode] = useState('');
-  const [toastMessage, setToastMessage] = useState('');
-  const [toastVisible, setToastVisible] = useState(false);
-  const [srMessage, setSrMessage] = useState('');
+  const [micOn, setMicOn] = useState(false);
+  const [codeOpen, setCodeOpen] = useState(false);
+  const [toast, setToast] = useState('');
 
-  const audioRef = useRef<MicroAudio | null>(null);
-  if (!audioRef.current) audioRef.current = new MicroAudio();
-  const micRef = useRef<MicReactive | null>(null);
-  if (!micRef.current) micRef.current = new MicReactive(audioRef.current);
-
+  const [audio] = useState(() => new MicroAudio());
+  const [mic] = useState(() => new MicReactive(audio));
+  const micRef = useRef(mic);
   const physicsRef = useRef(createInitialPhysics(performance.now()));
-  const heroSvgRef = useRef<SVGSVGElement | null>(null);
-  const miniRigsRef = useRef<MiniRig[]>([]);
   const reducedMotionRef = useRef(false);
-  const toastTimerRef = useRef<number | null>(null);
-
-  const liveRef = useRef({ preset, activePane, panelOpen, pngBg, codeLang });
-  liveRef.current = { preset, activePane, panelOpen, pngBg, codeLang };
 
   useEffect(() => {
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    reducedMotionRef.current = mq.matches;
-    const onChange = (e: MediaQueryListEvent) => {
-      reducedMotionRef.current = e.matches;
+    const sync = () => {
+      reducedMotionRef.current = mq.matches;
     };
-    mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
   }, []);
 
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', preset.theme);
-    document.documentElement.style.setProperty('--active-body-color', preset.color);
+    document.documentElement.dataset.theme = preset.theme;
     try {
-      const qs = serializePresetToSearch(preset);
-      window.history.replaceState(null, '', `${window.location.pathname}${qs}`);
+      window.history.replaceState(null, '', `${window.location.pathname}${serializePresetToSearch(preset)}`);
     } catch {
-      // ignore sandboxed history errors
+      // Sandboxed frames refuse history access; the studio works without it.
     }
   }, [preset]);
 
   useEffect(() => {
-    if (activePane !== 'export') return;
-    setExportCode(
-      codeLang === 'react'
-        ? buildReactGlimSnippet(preset)
-        : buildVanillaGlimSvgSnippet(preset),
-    );
-  }, [activePane, codeLang, preset]);
+    if (!toast) return;
+    const id = window.setTimeout(() => setToast(''), TOAST_MS);
+    return () => window.clearTimeout(id);
+  }, [toast]);
 
-  const showToast = useCallback((msg: string) => {
-    setToastMessage(msg);
-    setToastVisible(true);
-    setSrMessage(msg);
-    if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = window.setTimeout(() => setToastVisible(false), 2000);
+  useEffect(() => () => mic.stop(), [mic]);
+
+  const squash = useCallback((amount: number, hop: number) => {
+    impulseSquash(physicsRef.current, 1 + amount, 1 - amount, hop, reducedMotionRef.current);
   }, []);
 
-  const registerMini = useCallback((mini: MiniRig) => {
-    miniRigsRef.current.push(mini);
-    return () => {
-      miniRigsRef.current = miniRigsRef.current.filter((m) => m !== mini);
-    };
+  const change = useCallback(
+    (next: PresetChange) => {
+      setPreset((prev) => ({ ...prev, ...next }));
+      squash(next.shape ? 0.2 : 0.13, -18);
+      audio.playSwap();
+    },
+    [audio, squash],
+  );
+
+  const toggleTheme = useCallback(() => {
+    setPreset((prev) => ({ ...prev, theme: prev.theme === 'dark' ? 'light' : 'dark' }));
   }, []);
 
-  const setMood = useCallback((mood: MoodKey, silent = false) => {
-    setPreset((prev) => ({ ...prev, mood }));
-    impulseSquash(physicsRef.current, 1.16, 0.84, -18, reducedMotionRef.current);
-    if (!silent) audioRef.current?.playSwap();
-  }, []);
-
-  const setShape = useCallback((shape: ShapeKey, silent = false) => {
-    setPreset((prev) => ({ ...prev, shape }));
-    impulseSquash(physicsRef.current, 1.22, 0.78, -22, reducedMotionRef.current);
-    if (!silent) audioRef.current?.playSwap();
-  }, []);
-
-  const setColor = useCallback((hex: string, name = 'Custom', silent = false) => {
-    setPreset((prev) => ({ ...prev, color: hex.toUpperCase(), colorName: name }));
-    impulseSquash(physicsRef.current, 1.12, 0.88, -12, reducedMotionRef.current);
-    if (!silent) audioRef.current?.playSwap();
-  }, []);
-
-  const setCharm = useCallback((charm: CharmKey, silent = false) => {
-    setPreset((prev) => ({ ...prev, charm }));
-    impulseSquash(physicsRef.current, 1.14, 0.86, -16, reducedMotionRef.current);
-    if (!silent) audioRef.current?.playSwap();
-  }, []);
-
-  const setEyes = useCallback((eyes: EyeStyleKey, silent = false) => {
-    setPreset((prev) => ({ ...prev, eyes }));
-    if (!silent) audioRef.current?.playSwap();
-  }, []);
-
-  const setTheme = useCallback((theme: ThemeMode) => {
-    setPreset((prev) => ({ ...prev, theme: theme === 'dark' ? 'dark' : 'light' }));
-  }, []);
-
-  const openPane = useCallback((pane: PaneKey) => {
-    setPanelOpen((wasOpen) => {
-      if (wasOpen && liveRef.current.activePane === pane) return false;
-      setActivePane(pane);
-      return true;
-    });
-  }, []);
-
-  const randomizeAll = useCallback(() => {
-    const pick = <T,>(arr: readonly T[]): T => arr[Math.floor(Math.random() * arr.length)];
-    const col = pick(CURATED_COLORS);
-    const nextShape = pick(SHAPE_KEYS);
+  const randomize = useCallback(() => {
+    const color = pick(CURATED_COLORS);
     setPreset((prev) => ({
       ...prev,
-      shape: nextShape,
-      color: col.hex,
-      colorName: col.name,
+      shape: pick(SHAPE_KEYS),
+      color: color.hex,
+      colorName: color.name,
       charm: pick(CHARMS).id,
       eyes: pick(EYE_STYLES).id,
       mood: pick(PLEASANT_MOODS),
     }));
-    impulseSquash(physicsRef.current, 1.26, 0.74, -32, reducedMotionRef.current);
-    audioRef.current?.playRandom();
-    showToast(`Randomized: ${SHAPES[nextShape].name} · ${col.name}`);
-  }, [showToast]);
+    squash(0.26, -32);
+    audio.playRandom();
+  }, [audio, squash]);
 
-  const pokeOrComfort = useCallback(() => {
-    if (liveRef.current.preset.mood === 'error') {
-      physicsRef.current.heartPop = 1.0;
-      setMood('happy', true);
-      audioRef.current?.playComfort();
-      showToast('Glim feels much better!');
+  const poke = () => {
+    if (preset.mood === 'error') {
+      physicsRef.current.heartPop = 1;
+      setPreset((prev) => ({ ...prev, mood: 'happy' }));
+      squash(0.16, -18);
+      audio.playComfort();
       return;
     }
-    impulseSquash(physicsRef.current, 1.24, 0.76, -30, reducedMotionRef.current);
-    physicsRef.current.blink = 1.0;
-    audioRef.current?.playPoke();
-  }, [setMood, showToast]);
+    squash(0.24, -30);
+    physicsRef.current.blink = 1;
+    audio.playPoke();
+  };
 
-  const handleToggleSound = useCallback(() => {
-    const audio = audioRef.current;
-    if (!audio) return;
+  const toggleSound = () => {
     audio.soundOn = !audio.soundOn;
     setSoundOn(audio.soundOn);
-    if (audio.soundOn) {
-      audio.ensureCtx();
-      audio.playPoke();
-      showToast('Micro-sounds enabled');
-    } else {
-      showToast('Micro-sounds muted');
+    audio.playPoke();
+  };
+
+  const toggleMic = async () => {
+    const { active, fallback } = await mic.toggle();
+    setMicOn(active);
+    if (active || fallback) change({ mood: 'speaking' });
+    if (active) setToast('Mic on. Say something!');
+    else if (fallback) setToast('No mic access, so glim is pretending to talk');
+  };
+
+  const savePng = async (background: PngBackground) => {
+    try {
+      await downloadPng(preset, background);
+      setToast('PNG saved');
+    } catch {
+      setToast("Couldn't save the PNG. Try SVG instead");
     }
-  }, [showToast]);
+  };
 
-  const handleToggleMic = useCallback(async () => {
-    const mic = micRef.current;
-    if (!mic) return;
-    const res = await mic.toggle();
-    setMicActive(res.active);
-    if (res.active) {
-      setMood('speaking');
-      showToast('Mic live — talk to animate Glim!');
-    } else if (res.fallback) {
-      setMood('speaking');
-      showToast('Mic unavailable — simulated speaking active');
-    } else {
-      showToast('Mic turned off');
-    }
-  }, [setMood, showToast]);
-
-  const handleShare = useCallback(() => {
-    const qs = serializePresetToSearch(liveRef.current.preset);
-    const url = `${window.location.origin}${window.location.pathname}${qs}`;
-    copyText(url).then(() => showToast('Shareable preset link copied'));
-  }, [showToast]);
-
-  const handleDownloadSvg = useCallback(() => {
-    if (!heroSvgRef.current) return;
-    downloadSVG(heroSvgRef.current, liveRef.current.preset);
-    showToast('Downloaded plushie SVG');
-  }, [showToast]);
-
-  const handleDownloadPng = useCallback(() => {
-    if (!heroSvgRef.current) return;
-    downloadPNG2x(heroSvgRef.current, liveRef.current.preset, liveRef.current.pngBg, (ok) => {
-      showToast(ok ? 'Downloaded 1024×1024 PNG' : 'PNG export failed');
-    });
-  }, [showToast]);
-
-  const handleCopyCode = useCallback(() => {
-    const cur = liveRef.current;
-    const code =
-      cur.codeLang === 'react'
-        ? buildReactGlimSnippet(cur.preset)
-        : buildVanillaGlimSvgSnippet(cur.preset);
-    setExportCode(code);
-    copyText(code).then(() =>
-      showToast(`${cur.codeLang === 'react' ? 'Glim.tsx' : 'SVG'} copied`),
-    );
-  }, [showToast]);
+  const copy = async (text: string, message: string) => {
+    await copyText(text);
+    setToast(message);
+  };
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || document.activeElement?.tagName === 'INPUT') {
-        return;
-      }
-      if (e.key === 'r' || e.key === 'R') randomizeAll();
-      else if (e.key === 'd' || e.key === 'D') {
-        setTheme(liveRef.current.preset.theme === 'light' ? 'dark' : 'light');
-      }
+      if (e.metaKey || e.ctrlKey || e.altKey || codeOpen || isTyping(document.activeElement)) return;
+      if (e.key.toLowerCase() === 'r') randomize();
+      else if (e.key.toLowerCase() === 'd') toggleTheme();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [randomizeAll, setTheme]);
+  }, [codeOpen, randomize, toggleTheme]);
 
-  useEffect(() => {
-    window.__GLIM__ = {
-      setShape,
-      setColor,
-      setMood,
-      setCharm,
-      setEyes,
-      setTheme,
-      openPane,
-      randomizeAll,
-      serializeCleanSvg: (includeBackdrop = false) =>
-        heroSvgRef.current
-          ? serializeCleanSvg(heroSvgRef.current, liveRef.current.preset.theme, includeBackdrop)
-          : '',
-      getState: () => ({
-        ...liveRef.current.preset,
-        shapeCount: SHAPE_KEYS.length,
-        colorCount: CURATED_COLORS.length,
-        moodCount: MOODS.length,
-        charmCount: CHARMS.length,
-        eyeCount: EYE_STYLES.length,
-      }),
-      getExportCode: () => document.getElementById('export-code')?.textContent ?? '',
-    };
-    return () => {
-      delete window.__GLIM__;
-    };
-  }, [openPane, randomizeAll, setCharm, setColor, setEyes, setMood, setShape, setTheme]);
-
-  useEffect(() => {
-    const mic = micRef.current;
-    return () => {
-      mic?.stop();
-      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
-    };
-  }, []);
+  const isDark = preset.theme === 'dark';
 
   return (
-    <StudioChrome
-      preset={preset}
-      activePane={activePane}
-      panelOpen={panelOpen}
-      micActive={micActive}
-      soundOn={soundOn}
-      pngBg={pngBg}
-      codeLang={codeLang}
-      exportCode={exportCode}
-      toastMessage={toastMessage}
-      toastVisible={toastVisible}
-      srMessage={srMessage}
-      onRegisterMini={registerMini}
-      onSelectMood={setMood}
-      onSelectShape={setShape}
-      onSelectColor={setColor}
-      onSelectCharm={setCharm}
-      onSelectEyes={setEyes}
-      onSelectTheme={setTheme}
-      onOpenPane={openPane}
-      onRandomize={randomizeAll}
-      onToggleMic={handleToggleMic}
-      onToggleSound={handleToggleSound}
-      onShare={handleShare}
-      onSelectPngBg={setPngBg}
-      onSelectCodeLang={setCodeLang}
-      onDownloadPng={handleDownloadPng}
-      onDownloadSvg={handleDownloadSvg}
-      onCopyCode={handleCopyCode}
-    >
-      <GlimCanvas
-        preset={preset}
-        physicsRef={physicsRef}
-        heroSvgRef={heroSvgRef}
-        miniRigsRef={miniRigsRef}
-        micRef={micRef as React.MutableRefObject<MicReactive>}
-        reducedMotionRef={reducedMotionRef}
-        onPokeOrComfort={pokeOrComfort}
-        onDragEnd={() => audioRef.current?.playSwap()}
-      />
-      <ChatPreview preset={preset} onRegisterMini={registerMini} />
-    </StudioChrome>
+    <div className="studio">
+      <header className="top">
+        <h1>glim</h1>
+        <div className="tools">
+          <button type="button" className="icon-btn" aria-label="Sound" title="Sound" aria-pressed={soundOn} onClick={toggleSound}>
+            {soundOn ? soundOnIcon : soundOffIcon}
+          </button>
+          <button type="button" className="icon-btn" aria-label="Microphone" title="Microphone" aria-pressed={micOn} onClick={toggleMic}>
+            {micIcon}
+          </button>
+          <button type="button" className="icon-btn" aria-label="Dark theme" title="Theme (D)" aria-pressed={isDark} onClick={toggleTheme}>
+            {isDark ? sunIcon : moonIcon}
+          </button>
+        </div>
+      </header>
+
+      <main>
+        <div className="center">
+          <Stage
+            preset={preset}
+            physicsRef={physicsRef}
+            micRef={micRef}
+            reducedMotionRef={reducedMotionRef}
+            onPoke={poke}
+            onDragEnd={() => audio.playSwap()}
+          />
+          <Actions
+            onSavePng={savePng}
+            onSaveSvg={() => {
+              downloadSvg(preset);
+              setToast('SVG saved');
+            }}
+            onShowCode={() => setCodeOpen(true)}
+            onShare={() => copy(window.location.href, 'Link copied')}
+            onRandomize={randomize}
+          />
+          <p className="hint">
+            {preset.mood === 'error' ? 'Glim feels dizzy. Click to comfort' : 'Drag to squish, click to boop'}
+          </p>
+        </div>
+        <Pickers preset={preset} onChange={change} />
+      </main>
+
+      {codeOpen && (
+        <CodeDialog preset={preset} onClose={() => setCodeOpen(false)} onCopy={(code) => copy(code, 'Code copied')} />
+      )}
+      <div className={`toast${toast ? ' is-visible' : ''}`} role="status">
+        {toast}
+      </div>
+    </div>
   );
 }

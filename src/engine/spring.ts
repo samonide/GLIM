@@ -1,6 +1,9 @@
 import type { MoodKey } from './moods';
-import { lerp } from './shader';
+import { lerp } from './color';
 import type { ShapeKey } from './shapes';
+
+/** Where a glim meets the floor; squashes and tilts pivot here. */
+export const GROUND_Y = 90;
 
 export interface GlimPhysics {
   gazeX: number;
@@ -23,10 +26,8 @@ export interface GlimPhysics {
   dragMoved: boolean;
   dragStartX: number;
   dragStartY: number;
-  accLag: number;
-  accLagVel: number;
-  earLag: number;
-  earLagVel: number;
+  charmSway: number;
+  charmSwayVel: number;
   blink: number;
   nextBlink: number;
   doubleBlinkQueued: boolean;
@@ -55,10 +56,8 @@ export function createInitialPhysics(nowMs: number): GlimPhysics {
     dragMoved: false,
     dragStartX: 0,
     dragStartY: 0,
-    accLag: 0,
-    accLagVel: 0,
-    earLag: 0,
-    earLagVel: 0,
+    charmSway: 0,
+    charmSwayVel: 0,
     blink: 0,
     nextBlink: nowMs + 2800,
     doubleBlinkQueued: false,
@@ -79,8 +78,7 @@ export function impulseSquash(
   phys.sxVel = -0.65;
   phys.syVel = 0.95;
   phys.hopVel = hop;
-  phys.accLagVel += (Math.random() > 0.5 ? 1 : -1) * 8;
-  phys.earLagVel += 11;
+  phys.charmSwayVel += (Math.random() > 0.5 ? 1 : -1) * 8;
 }
 
 export function stepGlimPhysics(
@@ -225,10 +223,6 @@ export function stepGlimPhysics(
   }
 
   const tLag = -phys.tilt * 0.42 + Math.sin(t * 2.4) * 3.5 * anim - phys.dragX * 0.25;
-  phys.accLagVel += ((tLag - phys.accLag) * 85 - phys.accLagVel * 7.2) * dt;
-  phys.accLag += phys.accLagVel * dt;
-
-  const tEarLag = -phys.hopVel * 0.09 + Math.sin(t * 2.5) * 2.8 * anim;
-  phys.earLagVel += ((tEarLag - phys.earLag) * 88 - phys.earLagVel * 6.5) * dt;
-  phys.earLag += phys.earLagVel * dt;
+  phys.charmSwayVel += ((tLag - phys.charmSway) * 85 - phys.charmSwayVel * 7.2) * dt;
+  phys.charmSway += phys.charmSwayVel * dt;
 }

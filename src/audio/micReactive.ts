@@ -1,4 +1,4 @@
-import { clamp, lerp } from '../engine/shader';
+import { clamp, lerp } from '../engine/color';
 import type { MicroAudio } from './microAudio';
 
 export interface MicToggleResult {

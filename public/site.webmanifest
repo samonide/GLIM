@@ -1,10 +1,10 @@
 {
-  "name": "GLIM — Living Plushie AI Mascot Studio",
-  "short_name": "GLIM",
+  "name": "Glim",
+  "short_name": "Glim",
   "start_url": "./",
   "display": "standalone",
-  "theme_color": "#F7F5F0",
-  "background_color": "#F7F5F0",
+  "theme_color": "#FBFBFC",
+  "background_color": "#FBFBFC",
   "icons": [
     {
       "src": "./apple-touch-icon.png",
